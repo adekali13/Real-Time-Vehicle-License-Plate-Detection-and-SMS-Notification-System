@@ -1,0 +1,17 @@
+# Local secrets and configuration
+.env
+.env.*
+!.env.example
+
+# Local databases and database sidecars
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+
+# Python generated files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/

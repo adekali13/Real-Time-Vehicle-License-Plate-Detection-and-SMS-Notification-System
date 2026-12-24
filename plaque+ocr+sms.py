@@ -6,8 +6,8 @@ from PIL import Image
 from collections import Counter
 import re  # Ajouté pour utiliser les expressions régulières
 import sqlite3
-import http.client
-import json
+import os
+from sms import send_sms
 from datetime import datetime
 
 # Configuration initiale
@@ -100,15 +100,14 @@ while True:
         c.execute('''CREATE TABLE IF NOT EXISTS utilisateurs
                      (plaque TEXT PRIMARY KEY, email TEXT, email_envoye INTEGER DEFAULT 0)''')
 
-        # Insertion des plaques et e-mails, avec la colonne 'email_envoye' initialisée à 0 par défaut
-        plaques_emails = [
-            ('255911631', '213790074707'),
-            ('08381148', '213658357356'),
-
-        ]
-
-        # Utilisation de INSERT OR IGNORE pour éviter les erreurs en cas de doublons
-        c.executemany("INSERT OR IGNORE INTO utilisateurs (plaque, email) VALUES (?, ?)", plaques_emails)
+        # Optional test record: never embed real plate numbers or phone numbers.
+        demo_plate = os.getenv("DEMO_PLATE", "").strip()
+        demo_phone = os.getenv("DEMO_PHONE", "").strip()
+        if demo_plate and demo_phone:
+            c.execute(
+                "INSERT OR IGNORE INTO utilisateurs (plaque, email) VALUES (?, ?)",
+                (demo_plate, demo_phone),
+            )
 
         conn.commit()
         conn.close()
@@ -130,13 +129,16 @@ while True:
 
                 date_heure_actuelle = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
+                # Educational demonstration, not an official traffic notice.
                 message = (
-                    f"Nous vous informons que vous avez été en infraction au code de la route le {date_heure_actuelle},"
-                    f" en traversant un feu de circulation pour votre plaque {plaque3} . "
-                    f"L'amende pour cette violation est de 3000 DA.")
-                envoyer_sms(numero_destinataire, message)
+                    f"Demo notification ({date_heure_actuelle}): "
+                    "a test license plate was detected. No fine is issued."
+                )
+                if not envoyer_sms(numero_destinataire, message):
+                    conn.close()
+                    return
 
-                print(f"Alerte envoyée à {numero_destinataire} pour la plaque {plaque}.")
+                print("Demo SMS sent.")
 
                 c.execute("UPDATE utilisateurs SET email_envoye = 1 WHERE plaque = ?", (plaque,))
                 conn.commit()
@@ -151,25 +153,8 @@ while True:
 
 
     def envoyer_sms(numero, message):
-        conn = http.client.HTTPSConnection("1vdmlx.api.infobip.com")
-        payload = json.dumps({
-            "messages": [
-                {
-                    "destinations": [{"to": numero}],
-                    "from": "ServiceSMS",
-                    "text": message
-                }
-            ]
-        })
-        headers = {
-            'Authorization': 'App c4fea0ef887a51f1d42c512785a90192-6c9cf915-1a47-4a13-968f-cd2b74ab7e63',
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-        }
-        conn.request("POST", "/sms/2/text/advanced", payload, headers)
-        res = conn.getresponse()
-        data = res.read()
-        print(data.decode("utf-8"))
+        return send_sms(numero, message)
+
 
     if __name__ == "__main__":
         creer_ou_maj_db()  # Crée la base de données et insère les
